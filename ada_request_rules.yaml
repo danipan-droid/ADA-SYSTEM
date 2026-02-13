@@ -1,0 +1,96 @@
+version: 1
+name: ADA Request System
+procedure:
+  - barrier_experienced
+  - request_submitted
+  - intake_recorded_timestamped
+  - review_window_open
+  - decision_issued_or_deadline_missed
+  - outcome_recorded
+  - archive_and_audit_preserved
+
+intake:
+  required_fields:
+    - name
+    - location
+    - accommodation_requested
+    - date
+    - supporting_documents
+  rules:
+    - if: missing_required_fields
+      then: reject_submission
+    - if: submission_accepted
+      then: assign_request_id
+    - if: submission_accepted
+      then: lock_submitted_at_timestamp
+
+review:
+  deadline_days: 10
+  rules:
+    - if: response_submitted_before_or_on_deadline
+      then: proceed_to_decision
+    - if: no_response_by_deadline
+      then:
+        - flag_no_response
+        - trigger_escalation
+
+decision:
+  allowed_types:
+    - APPROVED
+    - DENIED
+    - PENDING
+  validation:
+    APPROVED:
+      required:
+        - implementation_date
+    DENIED:
+      required:
+        - written_justification
+        - legal_basis_cited
+      if_missing_written_justification:
+        - invalid_decision
+        - trigger_escalation
+    PENDING:
+      required:
+        - pending_reason
+        - new_target_date
+
+escalation:
+  triggers:
+    - no_response
+    - denial_without_justification
+    - repeated_delays
+
+outcomes:
+  OUTCOME_A_APPROVED:
+    required:
+      - date_approved
+      - accommodation_details
+      - implementation_date
+      - responsible_party
+  OUTCOME_B_DENIED_VALID:
+    required:
+      - written_justification
+      - legal_basis_cited
+      - date_issued
+  OUTCOME_C_DENIED_INVALID:
+    required:
+      - missing_justification
+      - escalation_logged
+  OUTCOME_D_NO_RESPONSE:
+    required:
+      - deadline_missed
+      - escalation_logged
+
+records:
+  preserve:
+    - original_submission
+    - timestamps
+    - responses
+    - flags
+    - escalations
+    - final_status
+  constraints:
+    - append_only_audit_trail
+    - no_overwrites
+    - no_silent_edits
